@@ -1,0 +1,23 @@
+Top 20 Best Network Flow Features
+==================================================
+
+ 1. Destination Port
+ 2. Total Length of Fwd Packets
+ 3. Fwd Packet Length Max
+ 4. Fwd Packet Length Mean
+ 5. Bwd Packet Length Max
+ 6. Bwd Packet Length Min
+ 7. Bwd Packet Length Mean
+ 8. Bwd Packet Length Std
+ 9. Bwd IAT Total
+10. Min Packet Length
+11. Max Packet Length
+12. Packet Length Mean
+13. Packet Length Std
+14. Packet Length Variance
+15. URG Flag Count
+16. Average Packet Size
+17. Avg Fwd Segment Size
+18. Avg Bwd Segment Size
+19. Subflow Fwd Bytes
+20. min_seg_size_forward

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>XDP DDoS Detector</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            background: white; 
+            padding: 20px; 
+            margin: 0;
+            color: #333;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { 
+            padding: 20px 0; 
+            margin-bottom: 20px; 
+            border-bottom: 1px solid #ddd;
+        }
+        h1 { color: #333; font-size: 24px; margin: 0; }
+        h2 { color: #333; font-size: 18px; margin: 0 0 15px 0; }
+        .controls { 
+            padding: 15px 0; 
+            margin-bottom: 20px; 
+            display: flex; 
+            gap: 10px; 
+        }
+        .btn { 
+            padding: 8px 16px; 
+            border: 1px solid #ccc; 
+            background: white; 
+            border-radius: 3px; 
+            cursor: pointer; 
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+        .btn-start:hover { background: #f0f0f0; }
+        .btn-stop:hover { background: #f0f0f0; }
+        .stats-grid { 
+            display: grid; 
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 15px; 
+            margin-bottom: 30px; 
+        }
+        .stat-card { 
+            background: #f9f9f9; 
+            padding: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 3px; 
+        }
+        .stat-label { color: #666; font-size: 12px; margin-bottom: 8px; }
+        .stat-value { font-size: 28px; font-weight: bold; color: #333; }
+        .flows-section { 
+            margin-bottom: 30px; 
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+        .table-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border-bottom: 1px solid #ddd;
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+        }
+        thead { 
+            background: #f5f5f5; 
+            position: sticky;
+            top: 0;
+        }
+        th { 
+            padding: 12px; 
+            text-align: left; 
+            font-weight: 600; 
+            font-size: 13px;
+            border-bottom: 2px solid #ddd;
+        }
+        td { 
+            padding: 10px 12px; 
+            border-bottom: 1px solid #eee; 
+            font-size: 13px;
+        }
+        tbody tr:hover { background: #fafafa; }
+        .badge { 
+            padding: 3px 8px; 
+            border-radius: 2px; 
+            font-size: 11px; 
+            font-weight: 600; 
+        }
+        .badge-benign { background: #e8f5e9; color: #2e7d32; }
+        .badge-ddos { background: #ffebee; color: #c62828; }
+        .badge-n\/a { background: #f5f5f5; color: #757575; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>XDP DDoS Detector Dashboard</h1>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-start" onclick="startCapture()">Start Streaming</button>
+            <button class="btn btn-stop" onclick="stopCapture()">Stop Streaming</button>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Packets</div>
+                <div class="stat-value" id="totalPackets">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Benign Traffic</div>
+                <div class="stat-value" id="benignPackets">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">DDoS Detected</div>
+                <div class="stat-value" id="ddosPackets">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Packets Dropped</div>
+                <div class="stat-value" id="droppedPackets">0</div>
+            </div>
+        </div>
+        
+        <div class="flows-section">
+            <div style="padding: 15px; border-bottom: 1px solid #ddd;">
+                <h2>Active Flows</h2>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source IP</th>
+                            <th>Source Port</th>
+                            <th>Destination IP</th>
+                            <th>Destination Port</th>
+                            <th>Protocol</th>
+                            <th>Timestamp</th>
+                            <th>Result</th>
+                        </tr>
+                    </thead>
+                    <tbody id="flowsTable">
+                        <tr><td colspan="7" style="text-align: center; color: #999;">No flows yet</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        async function startCapture() {
+            await fetch('/api/start', { method: 'POST' });
+            alert('Streaming started');
+        }
+        
+        async function stopCapture() {
+            await fetch('/api/stop', { method: 'POST' });
+            alert('Streaming stopped');
+        }
+        
+        async function updateDashboard() {
+            const statsResponse = await fetch('/api/stats');
+            const stats = await statsResponse.json();
+            
+            document.getElementById('totalPackets').textContent = stats.total;
+            document.getElementById('benignPackets').textContent = stats.benign;
+            document.getElementById('ddosPackets').textContent = stats.ddos;
+            document.getElementById('droppedPackets').textContent = stats.dropped;
+            
+            const flowsResponse = await fetch('/api/flows');
+            const flowsData = await flowsResponse.json();
+            const flows = flowsData.flows || [];
+            
+            const tbody = document.getElementById('flowsTable');
+            if (flows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">No flows with 20+ packets yet</td></tr>';
+            } else {
+                tbody.innerHTML = flows.map(flow => `
+                    <tr>
+                        <td>${flow.src_ip}</td>
+                        <td>${flow.src_port}</td>
+                        <td>${flow.dst_ip}</td>
+                        <td>${flow.dst_port}</td>
+                        <td>${flow.protocol}</td>
+                        <td>${flow.timestamp}</td>
+                        <td><span class="badge badge-${flow.result.toLowerCase()}">${flow.result}</span></td>
+                    </tr>
+                `).join('');
+            }
+        }
+        
+        setInterval(updateDashboard, 2000);
+        updateDashboard();
+    </script>
+</body>
+</html>
