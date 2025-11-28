@@ -1,37 +1,33 @@
+
 # XDP DDoS Detection System
 
-A real time kernel level DDoS detection and mitigation system using eBPF/XDP with an embedded machine learning classifier.
+This project implements a real-time, kernel-level DDoS detection and mitigation system using eBPF/XDP and an embedded machine learning classifier.
 
-## 1. Packet Capture (Kernel Level)
-Packets are intercepted at the earliest possible point using an XDP hook attached directly to the network interface driver. This provides zero copy access and very low latency.
+## Features
+- **Packet Capture (Kernel Level):**
+	- Packets are intercepted at the earliest point using XDP, providing low latency and zero-copy access.
+- **Feature Extraction (Kernel Level):**
+	- Flow tracking and feature extraction are performed in the kernel using BPF hash maps. Each flow is identified by a 5-tuple and 20 selected features.
+- **Machine Learning Classifier (Kernel Level):**
+	- A decision tree model is trained in Python, converted to C, and embedded in the XDP program. Classification occurs entirely in kernel space.
+- **Filtering Mechanism (Kernel Level):**
+	- Packets are classified as BENIGN or DDoS and either passed or dropped in the kernel.
+- **Dashboard (User Space):**
+	- A web dashboard and terminal monitor display real-time statistics and flow details by reading BPF maps.
 
-## 2. Feature Extraction (Kernel Level)
-CICFlowMeter is not used because it operates in user space.  
-Flow tracking and feature extraction are implemented directly in the XDP program using BPF hash maps.  
-Each flow is identified using a 5-tuple and 20 selected features (since we selected 20 top features in the previous lab) which are computed inside the kernel.
+## System Architecture
 
-## 3. Machine Learning Classifier (Kernel Level)
-A Decision Tree model was trained then converted to C as a set of nested if-else statements.  
-The classifier runs entirely in kernel space under eBPF constraints.
+		Packet → XDP → Feature Extraction → ML Classification → Pass or Drop
 
-## 4. Filtering Mechanism (Kernel Level)
-After classification, packets are either passed or dropped directly within the XDP program.  
-Benign traffic continues through the network stack while DDoS traffic is dropped immediately.
-
-## 5. Dashboard (User Space)
-A lightweight web dashboard reads statistics from BPF maps every two seconds.  
-It displays real time packet statistics, flow details and classification results.
-
-## Best Case Implementation
-The classifier operates in kernel space.  
-The packet filter operates in kernel space.  
-
-## Summary
-The entire detection pipeline is implemented in the kernel:
-
-Packet → XDP → Feature Extraction → ML Classification → Pass or Drop
-
-Only the frontend is done in user space, monitoring can be done by running '~/lab4/ebpf_ddos$ sudo ./monitor_stats.sh' enabling real time DDoS detection.
+## Usage Overview
+1. **Build the XDP program:**
+		- Compile the kernel code in `ebpf_ddos/` using `make`.
+2. **Load the XDP program:**
+		- Attach the compiled program to your network interface using `ip link set dev <interface> xdp obj xdp_ddos_detector.o sec xdp`.
+3. **Monitor statistics:**
+		- Use `monitor_stats.sh` for terminal monitoring or launch the web dashboard for real-time visualization.
+4. **Retrain the classifier (optional):**
+		- Use `train_decision_tree.py` to retrain the decision tree and update the C code if needed.
 
 ## Authors
 Wassim Bejaoui and Sofian Yadir
