@@ -217,7 +217,10 @@ class StatsHandler(SimpleHTTPRequestHandler):
 
 def main():
     # Change to the ebpf_ddos directory
-    os.chdir('/home/wassim/Desktop/lab4/ebpf_ddos')
+    # Change to ebpf_ddos directory using a relative path
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    ebpf_ddos_dir = os.path.join(script_dir, '..', 'ebpf_ddos')
+    os.chdir(ebpf_ddos_dir)
     
     port = 8080
     server = HTTPServer(('0.0.0.0', port), StatsHandler)
