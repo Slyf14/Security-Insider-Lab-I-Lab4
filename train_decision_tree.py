@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Train a simple decision tree for eBPF implementation.
+Train a decision tree model for eBPF implementation.
 """
 import pandas as pd
 import numpy as np
@@ -34,7 +34,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 print(f"\nTraining set: {len(X_train)}")
 print(f"Test set: {len(X_test)}")
 
-# Train simple decision tree with constraints for eBPF
+# Train decision tree with constraints for eBPF
 print("\n" + "="*80)
 print("TRAINING DECISION TREE")
 print("="*80)
@@ -114,7 +114,7 @@ def export_tree_structure(tree, feature_names):
     
     def recurse(node, depth):
         indent = "  " * depth
-        if tree_.feature[node] != -2:  # Not a leaf
+        if tree_.feature[node] != -2:  
             name = feature_name[node]
             threshold = tree_.threshold[node]
             output.append(f"{indent}if (features[{list(feature_names).index(name)}] <= {threshold:.6f}) {{")

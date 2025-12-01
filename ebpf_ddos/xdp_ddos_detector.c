@@ -82,23 +82,17 @@ struct {
 // Decision tree classifier (embedded from training)
 // Returns 1 for BENIGN, 0 for DDoS
 static __always_inline int classify_flow(__u32 *features) {
-    // Conservative DDoS detection - only block obvious attacks
-    // Allow most traffic to pass to avoid false positives
-    
-    // DDoS signature: Many small packets in short time
-    // This is the classic DDoS pattern
-    
+  
     __u32 fwd_packets = features[FEAT_TOTAL_FWD_PACKETS];
     __u32 fwd_pkt_max = features[FEAT_FWD_PKT_LEN_MAX];
     __u32 bwd_iat = features[FEAT_BWD_IAT_TOTAL];
     
-    // Very conservative: only block if it looks like a clear flood
     // High packet rate (>50 packets) + small packets (<100 bytes) + fast timing
     if (fwd_packets > 50000 && fwd_pkt_max < 111000 && bwd_iat < 20000) {
         return 0;  // DDoS
     }
     
-    // Default: allow traffic (prefer false negatives over false positives)
+    // allow traffic (prefer false negatives over false positives)
     return 1;  // BENIGN
 }
 
@@ -113,7 +107,6 @@ static __always_inline void update_flow_stats(struct flow_stats *stats, __u16 pk
     
     stats->fwd_pkt_len_sum += pkt_len;
     
-    // Calculate scaled features (0-1000000 for fixed-point)
     // Assuming max packet size ~9000, max packets ~100000
     stats->features[FEAT_FWD_PKT_LEN_MAX] = (stats->fwd_pkt_len_max * 1000000) / 9000;
     stats->features[FEAT_TOTAL_FWD_PACKETS] = (stats->fwd_packets * 1000000) / 100000;
@@ -178,14 +171,14 @@ int xdp_ddos_detector(struct xdp_md *ctx) {
         fkey.src_port = udph->source;
         fkey.dst_port = udph->dest;
     } else {
-        // Other protocols - allow by default
+        // allow by default other protocols
         return XDP_PASS;
     }
     
-    // Lookup or create flow
+    // create flow
     struct flow_stats *stats_ptr = bpf_map_lookup_elem(&flow_table, &fkey);
     if (!stats_ptr) {
-        // New flow - create entry
+        // create entry for new flow
         struct flow_stats new_stats = {};
         __builtin_memset(&new_stats, 0, sizeof(new_stats));
         update_flow_stats(&new_stats, pkt_len);

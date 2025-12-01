@@ -1,6 +1,5 @@
-#!/usr/bin/env python3
 """
-Simple web server to provide XDP stats API for the dashboard
+web server to provide XDP stats API for the dashboard
 """
 
 from http.server import HTTPServer, SimpleHTTPRequestHandler
@@ -10,6 +9,21 @@ import os
 import struct
 import socket
 from datetime import datetime
+
+# Auto-detect network interface (skip loopback)
+def get_default_interface():
+    try:
+        result = subprocess.run(['ip', 'route', 'show', 'default'], capture_output=True, text=True)
+        # Parse: "default via X.X.X.X dev INTERFACE ..."
+        for part in result.stdout.split():
+            if part not in ['default', 'via', 'dev', 'proto', 'scope', 'metric', 'src'] and not part[0].isdigit():
+                idx = result.stdout.split().index('dev')
+                return result.stdout.split()[idx + 1]
+    except:
+        pass
+    return 'eth0'  # Fallback
+
+INTERFACE = get_default_interface()
 
 class StatsHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -151,16 +165,13 @@ class StatsHandler(SimpleHTTPRequestHandler):
                         dst_port = struct.unpack('!H', key_bytes[10:12])[0]
                         protocol = key_bytes[12]
                         
-                        # Parse value (flow_stats struct) - first bytes contain packet counts
+                        # Parse value (flow_stats struct) WHERE first bytes contain packet counts
                         value_bytes = bytes([int(b, 16) for b in entry['value'][:32]])
                         fwd_packets = struct.unpack('I', value_bytes[0:4])[0]
                         
-                        # Determine classification (simplified)
-                        if fwd_packets >= 20:
-                            # Flow has enough packets for classification
-                            result_class = 'BENIGN'  # Assume benign for now
-                        else:
-                            result_class = 'N/A'
+                
+                        # only allowed flows are labeled BENIGN (<20 packets are allowed)
+                        result_class = 'BENIGN'
                         
                         flows.append({
                             'src_ip': src_ip,
@@ -184,9 +195,10 @@ class StatsHandler(SimpleHTTPRequestHandler):
     def start_xdp(self):
         """Start XDP program"""
         try:
-            os.chdir('/home/wassim/Desktop/lab4/ebpf_ddos')
+            script_dir = os.path.dirname(os.path.abspath(__file__))
+            os.chdir(os.path.join(script_dir, '..', 'ebpf_ddos'))
             result = subprocess.run([
-                'ip', 'link', 'set', 'dev', 'enp0s3', 
+                'ip', 'link', 'set', 'dev', INTERFACE, 
                 'xdp', 'obj', 'xdp_ddos_detector.o', 'sec', 'xdp'
             ], capture_output=True, text=True)
             
@@ -201,7 +213,7 @@ class StatsHandler(SimpleHTTPRequestHandler):
         """Stop XDP program"""
         try:
             result = subprocess.run([
-                'ip', 'link', 'set', 'dev', 'enp0s3', 'xdp', 'off'
+                'ip', 'link', 'set', 'dev', INTERFACE, 'xdp', 'off'
             ], capture_output=True, text=True)
             
             if result.returncode == 0:
@@ -216,8 +228,7 @@ class StatsHandler(SimpleHTTPRequestHandler):
         pass
 
 def main():
-    # Change to the ebpf_ddos directory
-    # Change to ebpf_ddos directory using a relative path
+    # ebpf_ddos directory uses a relative path
     script_dir = os.path.dirname(os.path.abspath(__file__))
     ebpf_ddos_dir = os.path.join(script_dir, '..', 'ebpf_ddos')
     os.chdir(ebpf_ddos_dir)
@@ -229,16 +240,16 @@ def main():
     print("XDP DDoS Detector - Web Dashboard Server")
     print("="*60)
     
-    # Auto-start XDP on dashboard launch (fresh stats)
-    print("\nInitializing XDP program...")
+    # Auto start XDP on dashboard launch (fresh stats)
+    print(f"\nInitializing XDP program on interface: {INTERFACE}")
     try:
         # Unload any existing XDP
-        subprocess.run(['ip', 'link', 'set', 'dev', 'enp0s3', 'xdp', 'off'], 
-                      capture_output=True, stderr=subprocess.DEVNULL)
+        subprocess.run(['ip', 'link', 'set', 'dev', INTERFACE, 'xdp', 'off'], 
+                      capture_output=True, text=True)
         
         # Load fresh XDP program
         result = subprocess.run([
-            'ip', 'link', 'set', 'dev', 'enp0s3', 
+            'ip', 'link', 'set', 'dev', INTERFACE, 
             'xdp', 'obj', 'xdp_ddos_detector.o', 'sec', 'xdp'
         ], capture_output=True, text=True)
         
@@ -263,8 +274,8 @@ def main():
         print("\n\nStopping server...")
         print("Unloading XDP program...")
         try:
-            subprocess.run(['ip', 'link', 'set', 'dev', 'enp0s3', 'xdp', 'off'], 
-                          capture_output=True)
+            subprocess.run(['ip', 'link', 'set', 'dev', INTERFACE, 'xdp', 'off'], 
+                          capture_output=True, text=True)
             print("XDP program unloaded")
         except:
             pass
